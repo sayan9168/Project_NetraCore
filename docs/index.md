@@ -12,11 +12,16 @@ Every case is gated by a **Zero-Trust Legal Warrant Enforcement** layer, and eve
 
 ## ⚡ Core Capabilities
 
-- **Zero-Trust Legal Gate:** Rejects all requests without valid judicial warrants.
+- **Zero-Trust Warrant Gate v2:** Expiry, scope and issuer-trust validation with structured rejection codes.
 - **Async DAG Orchestration:** Parallel execution of 4 specialized forensic modules.
 - **Cryptographic Chain of Custody:** HMAC-SHA256 Merkle-style hash chaining.
+- **Case Risk Scoring:** Deterministic 0–100 severity × confidence scoring with ratings.
+- **Cross-Case IOC Correlation:** Auto-extracted indicators linked across cases to expose campaigns.
+- **SIEM Export:** CEF (Splunk/Sentinel), STIX 2.1 bundles and canonical JSON.
+- **Signed SOAR Webhooks:** HMAC-authenticated outbound alerting.
 - **AI-Powered Legal NLP:** Maps technical findings to BNS 2023 and IT Act 2000.
 - **Real-Time SOC Alerting:** WebSocket broadcasting for live dashboards.
+- **Audit Chain Verification:** Mathematical verification of the JSONL custody log.
 - **Court-Admissible Reports:** Automated PDF generation with cryptographic appendix.
 
 ## 🚀 Quick Start (Termux Edge Deployment)

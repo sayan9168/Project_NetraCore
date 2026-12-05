@@ -41,6 +41,13 @@ class ForensicOrchestrator:
                             "timestamp": finding.timestamp.isoformat() if hasattr(finding.timestamp, 'isoformat') else str(finding.timestamp)
                         }
                         await self.soc_manager.broadcast_critical_event(alert_payload)
+
+            # ADVANCED: Signed SOAR webhook dispatch (env NETRA_WEBHOOK_URL)
+            try:
+                from src.core.webhook import dispatch_critical_alerts
+                await dispatch_critical_alerts(request.case_id, all_findings)
+            except Exception as we:
+                logger.warning(f"Webhook dispatch failed: {we}")
                 
         self.audit.record(actor, "CASE_COMPLETED", request.case_id, {"findings_count": len(all_findings)})
         return all_findings

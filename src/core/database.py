@@ -29,6 +29,19 @@ class EvidenceVault:
             )
         ''')
         cursor.execute('CREATE INDEX IF NOT EXISTS idx_case_id ON findings(case_id)')
+        # Case lifecycle registry (status tracking for the SOC dashboard)
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS cases (
+                case_id TEXT PRIMARY KEY,
+                target_type TEXT NOT NULL,
+                priority TEXT NOT NULL,
+                warrant_id TEXT,
+                status TEXT NOT NULL DEFAULT 'QUEUED',
+                findings_count INTEGER NOT NULL DEFAULT 0,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        ''')
         self.conn.commit()
 
     def _get_last_hash(self, case_id: str) -> str:
@@ -81,3 +94,63 @@ class EvidenceVault:
             FROM findings WHERE case_id = ? ORDER BY rowid ASC
         """, (case_id,))
         return cursor.fetchall()
+
+    # ── Case lifecycle registry ─────────────────────────────────────────────
+    def register_case(self, case_id: str, target_type: str, priority: str, warrant_id: str):
+        cursor = self.conn.cursor()
+        cursor.execute(
+            """INSERT OR IGNORE INTO cases
+               (case_id, target_type, priority, warrant_id, status)
+               VALUES (?, ?, ?, ?, 'RUNNING')""",
+            (case_id, target_type, priority, warrant_id),
+        )
+        self.conn.commit()
+
+    def complete_case(self, case_id: str, findings_count: int, status: str = "COMPLETED"):
+        cursor = self.conn.cursor()
+        cursor.execute(
+            """UPDATE cases
+               SET status = ?, findings_count = ?, updated_at = CURRENT_TIMESTAMP
+               WHERE case_id = ?""",
+            (status, findings_count, case_id),
+        )
+        self.conn.commit()
+
+    def list_cases(self, limit: int = 100) -> list:
+        cursor = self.conn.cursor()
+        cursor.execute(
+            """SELECT case_id, target_type, priority, warrant_id, status,
+                      findings_count, created_at, updated_at
+               FROM cases ORDER BY created_at DESC LIMIT ?""",
+            (limit,),
+        )
+        cols = ("case_id", "target_type", "priority", "warrant_id", "status",
+                "findings_count", "created_at", "updated_at")
+        return [dict(zip(cols, row)) for row in cursor.fetchall()]
+
+    def get_case(self, case_id: str) -> dict:
+        cursor = self.conn.cursor()
+        cursor.execute(
+            """SELECT case_id, target_type, priority, warrant_id, status,
+                      findings_count, created_at, updated_at
+               FROM cases WHERE case_id = ?""",
+            (case_id,),
+        )
+        row = cursor.fetchone()
+        if not row:
+            return {}
+        cols = ("case_id", "target_type", "priority", "warrant_id", "status",
+                "findings_count", "created_at", "updated_at")
+        return dict(zip(cols, row))
+
+    def get_all_findings(self) -> list:
+        """Returns [(case_id, finding_dict), ...] for global IOC/analytics scans."""
+        cursor = self.conn.cursor()
+        cursor.execute("SELECT case_id, raw_json FROM findings ORDER BY rowid ASC")
+        out = []
+        for case_id, raw in cursor.fetchall():
+            try:
+                out.append((case_id, json.loads(raw)))
+            except json.JSONDecodeError:
+                continue
+        return out
