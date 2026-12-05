@@ -1,5 +1,6 @@
 # Environments & Secrets
 venv/
+.venv/
 .env
 config/secrets/*
 
